@@ -29,6 +29,13 @@ art**. Native Qt 6 / C++ app for macOS, Windows and Linux, plus a command-line t
 > 160 kbps; and at 8–12 kHz, 8 to 64 kbps. If you pick an impossible combination, the app
 > warns you and uses the closest valid value.
 
+## Ownership & contributing
+
+This project was created by @jugomo and is licensed under the MIT License. Anyone is
+welcome to use this software at their own risk, copy or fork it as long as the original
+author is credited, and contribute back, whether that's opening a pull request or simply
+suggesting improvements via an issue. No warranty is provided.
+
 ## Libraries
 
 | Purpose        | Library   | License  |
