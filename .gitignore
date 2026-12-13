@@ -1,0 +1,9 @@
+build*/
+dist/
+vcpkg_installed/
+AppDir/
+*.AppImage
+.DS_Store
+CMakeLists.txt.user
+aqtinstall.log
+vcpkg_cache/

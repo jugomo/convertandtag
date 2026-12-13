@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=ConvertAndTag
+GenericName=MP3 Converter
+Comment=Batch-convert MP3 files keeping ID3 tags and cover art
+Exec=ConvertAndTag %F
+Icon=convertandtag
+Terminal=false
+Categories=AudioVideo;Audio;
+MimeType=audio/mpeg;

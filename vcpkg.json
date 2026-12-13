@@ -1,0 +1,11 @@
+{
+  "name": "convertandtag",
+  "version-string": "1.0.0",
+  "description": "Dependencias C/C++ (Qt se instala aparte)",
+  "dependencies": [
+    "taglib",
+    "mpg123",
+    "soxr",
+    "mp3lame"
+  ]
+}

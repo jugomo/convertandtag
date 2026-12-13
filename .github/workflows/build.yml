@@ -1,0 +1,162 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  QT_VERSION: "6.9.2"
+
+jobs:
+  macos:
+    runs-on: macos-14            # Apple Silicon; builds a universal (arm64 + x86_64) app
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt (official, universal)
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          cache: true
+
+      - name: Build tools
+        run: brew install autoconf automake libtool ninja ffmpeg
+
+      - name: vcpkg cache
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: vcpkg-macos-${{ hashFiles('vcpkg.json', 'cmake/triplets/*') }}
+
+      - name: Build universal app (.app + .dmg)
+        env:
+          VCPKG_ROOT: ${{ env.VCPKG_INSTALLATION_ROOT }}
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_cache,readwrite"
+        run: |
+          mkdir -p vcpkg_cache
+          QT_DIR="$QT_ROOT_DIR" scripts/build-macos-universal.sh
+
+      - name: Quick test (both architectures)
+        run: |
+          ffmpeg -loglevel error -f lavfi -i "sine=f=440:d=3:sample_rate=48000" -c:a libmp3lame -b:a 320k \
+                 -metadata title="Test" -metadata artist="CI" t.mp3
+          CLI=dist/ConvertAndTag.app/Contents/MacOS/convertandtag-cli
+          lipo -archs "$CLI" | grep -q x86_64
+          for a in arm64 x86_64; do
+            if [ $a = x86_64 ] && ! arch -x86_64 /usr/bin/true 2>/dev/null; then
+              echo "Rosetta not available: skipping x86_64 run"; continue
+            fi
+            rm -rf out && arch -$a "$CLI" t.mp3 -o out -r 22050 -b 96
+            ffprobe -v error -show_entries stream=sample_rate:format_tags=title -of compact out/t.mp3 | tee probe.txt
+            grep -q "sample_rate=22050" probe.txt && grep -q "title=Test" probe.txt
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConvertAndTag-macOS
+          path: dist/*.dmg
+
+  windows:
+    runs-on: windows-2022
+    env:
+      VCPKG_DEFAULT_TRIPLET: x64-windows
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          arch: win64_msvc2022_64
+          cache: true
+
+      - name: Caché de vcpkg
+        uses: actions/cache@v4
+        with:
+          path: ${{ github.workspace }}/vcpkg_cache
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+
+      - name: Compilar
+        shell: pwsh
+        env:
+          VCPKG_BINARY_SOURCES: "clear;files,${{ github.workspace }}/vcpkg_cache,readwrite"
+        run: |
+          New-Item -ItemType Directory -Force vcpkg_cache | Out-Null
+          cmake -S . -B build -G "Visual Studio 17 2022" -A x64 `
+            -DCMAKE_TOOLCHAIN_FILE="$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" `
+            -DVCPKG_TARGET_TRIPLET=x64-windows
+          cmake --build build --config Release -j
+
+      - name: Empaquetar (.zip)
+        shell: pwsh
+        run: |
+          $dist = "dist/ConvertAndTag"
+          New-Item -ItemType Directory -Force $dist | Out-Null
+          Copy-Item build/Release/ConvertAndTag.exe, build/Release/convertandtag-cli.exe $dist
+          # DLLs de vcpkg (taglib, mpg123, soxr, lame…) copiadas por VCPKG_APPLOCAL_DEPS
+          Get-ChildItem build/Release/*.dll | Where-Object { $_.Name -notlike "Qt6*" } | Copy-Item -Destination $dist
+          windeployqt --release --no-translations --no-system-d3d-compiler --no-opengl-sw "$dist/ConvertAndTag.exe"
+          Compress-Archive -Path $dist -DestinationPath dist/ConvertAndTag-windows-x64.zip
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConvertAndTag-Windows
+          path: dist/*.zip
+
+  linux:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Dependencias
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake pkg-config ffmpeg \
+            qt6-base-dev libgl-dev libtag1-dev libsoxr-dev libmpg123-dev libmp3lame-dev \
+            libfuse2 libxkbcommon-x11-0 libxcb-cursor0
+
+      - name: Compilar
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr
+          cmake --build build -j
+
+      - name: Prueba rápida (CLI)
+        run: |
+          ffmpeg -loglevel error -f lavfi -i "sine=f=440:d=3:sample_rate=48000" -c:a libmp3lame -b:a 320k \
+                 -metadata title="Prueba" -metadata artist="CI" t.mp3
+          ./build/convertandtag-cli t.mp3 -o out -r 22050 -b 96
+          ffprobe -v error -show_entries stream=sample_rate:format_tags=title -of compact out/t.mp3 | tee probe.txt
+          grep -q "sample_rate=22050" probe.txt && grep -q "title=Prueba" probe.txt
+
+      - name: Empaquetar (AppImage)
+        run: |
+          DESTDIR=AppDir cmake --install build
+          wget -q https://github.com/linuxdeploy/linuxdeploy/releases/download/continuous/linuxdeploy-x86_64.AppImage
+          wget -q https://github.com/linuxdeploy/linuxdeploy-plugin-qt/releases/download/continuous/linuxdeploy-plugin-qt-x86_64.AppImage
+          chmod +x linuxdeploy*.AppImage
+          export QMAKE=/usr/lib/qt6/bin/qmake
+          ./linuxdeploy-x86_64.AppImage --appdir AppDir --plugin qt --output appimage \
+            --desktop-file AppDir/usr/share/applications/convertandtag.desktop
+          mkdir -p dist && mv ConvertAndTag*.AppImage dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ConvertAndTag-Linux
+          path: dist/*.AppImage
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [macos, windows, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/**/*
