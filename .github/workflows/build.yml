@@ -1,10 +1,10 @@
 name: build
 
+# Manual only: run it from the Actions tab ("Run workflow") or with
+#   gh workflow run build.yml
+# To build automatically again, add back e.g.:
+#   push: { branches: [main], tags: ["v*"] }
 on:
-  push:
-    branches: [main]
-    tags: ["v*"]
-  pull_request:
   workflow_dispatch:
 
 env:
