@@ -12,7 +12,7 @@ env:
 
 jobs:
   macos:
-    runs-on: macos-14            # Apple Silicon; builds a universal (arm64 + x86_64) app
+    runs-on: macos-15            # Apple Silicon; builds a universal (arm64 + x86_64) app
     steps:
       - uses: actions/checkout@v4
 
