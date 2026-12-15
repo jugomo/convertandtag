@@ -3,6 +3,32 @@
 Batch MP3 converter (sample rate and bitrate) that **keeps every ID3 tag and the cover
 art**. Native Qt 6 / C++ app for macOS, Windows and Linux, plus a command-line tool.
 
+![ConvertAndTag main window converting a batch of MP3 files](docs/screenshot.png)
+
+## Why use it
+
+Most audio converters treat tags as an afterthought: they read a few common fields into
+their own model and write them back, so lyrics, custom `TXXX` frames, comments or the
+original ID3 version get lost. ConvertAndTag is built around the opposite idea: **the
+audio changes, the metadata doesn't.**
+
+- **Faithful tag copy.** ID3v2 frames are cloned one by one (including `TXXX`, `USLT`,
+  `COMM` and `APIC` cover art), keeping the original 2.3/2.4 version, plus ID3v1.
+- **Only valid metadata.** Frames that would be wrong after re-encoding (MLLT, SEEK, ASPI,
+  ETCO, SYTC) are dropped, and a fresh Xing/LAME header gives exact durations and gapless
+  playback.
+- **Full control of the output.** Sample rate (8–48 kHz with high-quality libsoxr
+  resampling), CBR/VBR/ABR bitrate and mono downmix, with warnings for combinations MP3
+  can't do.
+- **Safe by design.** Output goes to a `.part` file that is renamed only when the conversion
+  succeeds, so a crash or cancel never leaves a broken MP3. Originals are only replaced if
+  you ask for it.
+- **Fast batches.** Whole folders and subfolders, drag and drop, several files converted in
+  parallel, with per-file progress and a cancel button.
+- **Native and cross-platform.** A small Qt app for macOS (universal), Windows and Linux,
+  plus a command-line tool with the same engine for scripts and servers.
+- **Free and open source** under the MIT License.
+
 ## Features
 
 - Add files or whole folders (including subfolders), or drag and drop them.
@@ -107,6 +133,17 @@ cmake -S . -B build -G "Visual Studio 17 2022" -A x64 ^
       -DCMAKE_PREFIX_PATH=C:\Qt\6.9.2\msvc2022_64
 cmake --build build --config Release
 C:\Qt\6.9.2\msvc2022_64\bin\windeployqt build\Release\ConvertAndTag.exe
+```
+
+### Updating the screenshot
+
+`docs/screenshot.png` is produced by the app itself, with fake songs and progress (no audio
+files needed and your preferences are left untouched). Build with `-DCAT_DEMO=ON` and run:
+
+```sh
+cmake -S . -B build-demo -DCMAKE_BUILD_TYPE=Release -DCAT_DEMO=ON -DCMAKE_PREFIX_PATH="$(brew --prefix qt)"
+cmake --build build-demo -j
+build-demo/ConvertAndTag.app/Contents/MacOS/ConvertAndTag --screenshot docs/screenshot.png
 ```
 
 ### CI

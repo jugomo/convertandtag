@@ -4,6 +4,9 @@
 #include <QFileOpenEvent>
 #include <QIcon>
 #include <QLocale>
+#ifdef CAT_DEMO
+#include <QTimer>
+#endif
 
 int main(int argc, char *argv[])
 {
@@ -19,6 +22,23 @@ int main(int argc, char *argv[])
     QLocale::setDefault(QLocale(QLocale::English, QLocale::UnitedStates));
 
     MainWindow w;
+
+#ifdef CAT_DEMO
+    // ConvertAndTag --screenshot out.png: fake songs and progress, save the window and quit.
+    const int shotArg = app.arguments().indexOf(QStringLiteral("--screenshot"));
+    if (shotArg > 0 && shotArg + 1 < app.arguments().size()) {
+        const QString out = app.arguments().at(shotArg + 1);
+        w.resize(1560, 600);
+        w.showDemo();
+        w.show();
+        QTimer::singleShot(1500, &w, [&w, out] {
+            const bool ok = w.grab().save(out);
+            QApplication::exit(ok ? 0 : 1);
+        });
+        return app.exec();
+    }
+#endif
+
     w.show();
 
     // macOS: ficheros soltados en el icono del Dock o "Abrir con…" del Finder.

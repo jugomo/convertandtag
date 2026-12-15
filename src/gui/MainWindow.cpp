@@ -756,7 +756,7 @@ void MainWindow::dropEvent(QDropEvent *e)
 
 void MainWindow::closeEvent(QCloseEvent *e)
 {
-    if (m_running) {
+    if (m_running && !m_demo) {
         const auto answer = QMessageBox::question(
             this, windowTitle(), QStringLiteral("A conversion is in progress. Cancel it and quit?"));
         if (answer != QMessageBox::Yes) {
@@ -804,6 +804,7 @@ void MainWindow::loadSettings()
 
 void MainWindow::saveSettings() const
 {
+    if (m_demo) return;
     QSettings s;
     s.setValue(QStringLiteral("sampleRate"), m_rateCombo->currentData());
     s.setValue(QStringLiteral("mode"), m_modeCombo->currentData());
@@ -821,3 +822,75 @@ void MainWindow::saveSettings() const
     s.setValue(QStringLiteral("threads"), m_threadsSpin->value());
     s.setValue(QStringLiteral("geometry"), saveGeometry());
 }
+
+#ifdef CAT_DEMO
+// ---------------------------------------------------------------------------
+// Demo (CAT_DEMO builds only)
+
+void MainWindow::showDemo()
+{
+    m_demo = true;
+
+    struct Song { const char *file; const char *folder; const char *source; const char *tags; int progress; };
+    // progress: 100 = done, 1..99 = running, 0 = queued
+    static const Song songs[] = {
+        {"01 - Morning Light.mp3",     "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 3:58", "ID3v2.4 · ID3v1 · cover", 100},
+        {"02 - Paper Boats.mp3",       "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 4:12", "ID3v2.4 · ID3v1 · cover", 100},
+        {"03 - Northbound.mp3",        "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 5:03", "ID3v2.4 · ID3v1 · cover", 100},
+        {"04 - Glass Harbour.mp3",     "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 3:41", "ID3v2.4 · ID3v1 · cover", 87},
+        {"05 - Static Bloom.mp3",      "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 4:27", "ID3v2.4 · ID3v1 · cover", 62},
+        {"06 - Low Tide.mp3",          "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 6:15", "ID3v2.4 · ID3v1 · cover", 34},
+        {"07 - Lanterns.mp3",          "Aurora Lane - Northbound",  "44.1 kHz · 320 kbps · stereo · 3:22", "ID3v2.4 · ID3v1 · cover", 11},
+        {"01 - Copper Sky.mp3",        "The Quiet Engines - Relay", "48 kHz · 256 kbps · stereo · 4:49",   "ID3v2.3 · cover",         0},
+        {"02 - Relay.mp3",             "The Quiet Engines - Relay", "48 kHz · 256 kbps · stereo · 3:36",   "ID3v2.3 · cover",         0},
+        {"03 - Signal Fire.mp3",       "The Quiet Engines - Relay", "48 kHz · 256 kbps · stereo · 5:10",   "ID3v2.3 · cover",         0},
+        {"04 - Wires.mp3",             "The Quiet Engines - Relay", "48 kHz · 256 kbps · stereo · 2:58",   "ID3v2.3 · cover",         0},
+        {"Interview - Episode 12.mp3", "Podcasts",                  "44.1 kHz · 128 kbps · mono · 42:07",  "ID3v2.3 · ID3v1",         0},
+    };
+
+    m_tree->setSortingEnabled(false);
+    m_tree->clear();
+    int done = 0;
+    for (const Song &song : songs) {
+        auto *item = new QTreeWidgetItem(m_tree);
+        item->setText(ColFile, QString::fromUtf8(song.file));
+        item->setText(ColFolder, QStringLiteral("~/Music/") + QString::fromUtf8(song.folder));
+        item->setText(ColSource, QString::fromUtf8(song.source));
+        item->setText(ColTags, QString::fromUtf8(song.tags));
+        if (song.progress >= 100) {
+            setItemState(item, State::Done, QStringLiteral("✓ Done"));
+            ++done;
+        } else if (song.progress > 0) {
+            setItemState(item, State::Running, QString());
+            item->setData(ColStatus, ProgressDelegate::ProgressRole, song.progress);
+        } else {
+            setItemState(item, State::Pending, QStringLiteral("Queued"));
+        }
+    }
+
+    selectData(m_rateCombo, 44100);
+    selectData(m_modeCombo, int(BitrateMode::CBR));
+    selectData(m_bitrateCombo, 128);
+    selectData(m_channelsCombo, int(ChannelMode::Keep));
+    selectData(m_qualityCombo, 2);
+    m_copyTags->setChecked(true);
+    m_copyCover->setChecked(true);
+    selectData(m_destCombo, int(Destination::Folder));
+    m_folderEdit->setText(QStringLiteral("~/Music/Converted"));
+    m_keepStructure->setChecked(true);
+    selectData(m_existsCombo, int(ExistsPolicy::Rename));
+    m_threadsSpin->setValue(4);
+    updateFormVisibility();
+    updateBitrateHint();
+
+    m_tree->header()->resizeSection(ColFolder, 280);
+    m_tree->header()->resizeSection(ColSource, 280);
+    m_tree->header()->resizeSection(ColTags, 190);
+
+    const int total = int(std::size(songs));
+    setRunning(true);
+    m_totalProgress->setRange(0, total);
+    m_totalProgress->setValue(done);
+    m_statusLabel->setText(QStringLiteral("%1 of %2").arg(done).arg(total));
+}
+#endif

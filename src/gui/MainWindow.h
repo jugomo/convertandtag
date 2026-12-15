@@ -30,6 +30,12 @@ public:
 
     void addPaths(const QStringList &paths);
 
+#ifdef CAT_DEMO
+    // Fills the window with fake songs and conversion progress, for README screenshots.
+    // Never touches the disk or the saved preferences.
+    void showDemo();
+#endif
+
 protected:
     void dragEnterEvent(QDragEnterEvent *e) override;
     void dropEvent(QDropEvent *e) override;
@@ -116,6 +122,7 @@ private:
     QSet<QString> m_paths;
     quint64 m_nextId = 1;
     bool m_running = false;
+    bool m_demo = false;
     int m_jobsTotal = 0;
     int m_jobsDone = 0;
     int m_jobsFailed = 0;

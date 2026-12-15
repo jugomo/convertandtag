@@ -12,6 +12,7 @@ set(CMAKE_AUTOMOC ON)
 include(GNUInstallDirs)
 
 option(CAT_BUILD_CLI "Compilar también la herramienta de línea de comandos" ON)
+option(CAT_DEMO "Modo demo (--screenshot) para generar la captura del README" OFF)
 
 find_package(Qt6 6.4 REQUIRED COMPONENTS Core Widgets)
 find_package(PkgConfig QUIET)
@@ -74,6 +75,9 @@ qt_add_executable(ConvertAndTag WIN32 MACOSX_BUNDLE
     src/gui/ProgressDelegate.h
     ${CAT_PLATFORM_SOURCES})
 target_link_libraries(ConvertAndTag PRIVATE cat_core Qt6::Widgets)
+if(CAT_DEMO)
+    target_compile_definitions(ConvertAndTag PRIVATE CAT_DEMO)
+endif()
 qt_add_resources(ConvertAndTag "icons" PREFIX "/" BASE resources FILES resources/icon-256.png)
 
 if(MSVC)
